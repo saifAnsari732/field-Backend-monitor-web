@@ -12,6 +12,8 @@ router.get('/organization', protect, authorize('admin', 'hr', 'manager', 'org_ad
 router.get('/dashboard', protect, authorize('admin', 'hr', 'manager', 'org_admin', 'super_admin'), requireActivePlan, ac.getDashboardStats);
 router.get('/employees', protect, authorize('admin', 'hr', 'manager', 'org_admin', 'super_admin'), requireActivePlan, ac.getAllEmployees);
 router.get('/managers', protect, authorize('admin', 'hr', 'manager', 'org_admin', 'super_admin'), requireActivePlan, ac.getManagers);
+router.post('/managers', protect, authorize('admin', 'hr', 'manager', 'org_admin', 'super_admin'), requireActivePlan, ac.createManager);
+router.put('/managers/:id', protect, authorize('admin', 'hr', 'manager', 'org_admin', 'super_admin'), requireActivePlan, ac.updateEmployee);
 router.put('/employees/:id/approve', protect, authorize('admin', 'hr', 'manager', 'org_admin', 'super_admin'), requireActivePlan, ac.approveEmployee);
 router.put('/employees/:id/block', protect, authorize('admin', 'hr', 'manager', 'org_admin', 'super_admin'), requireActivePlan, ac.toggleBlock);
 router.put('/managers/:id/block', protect, authorize('admin', 'hr', 'manager', 'org_admin', 'super_admin'), requireActivePlan, ac.toggleBlock);

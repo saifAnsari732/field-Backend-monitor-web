@@ -246,6 +246,33 @@ router.put('/:id', protect, authorize('admin', 'hr', 'manager', 'org_admin', 'su
     const updateData = { ...req.body };
     const empId = req.params.id;
 
+    if (updateData.emp_profile_pic) {
+      updateData.avatar = updateData.emp_profile_pic;
+    } else if (updateData.managerPro_pic) {
+      updateData.avatar = updateData.managerPro_pic;
+    } else if (updateData.avatar) {
+      updateData.emp_profile_pic = updateData.avatar;
+      updateData.managerPro_pic = updateData.avatar;
+    }
+
+    if (updateData.password && String(updateData.password).trim().length >= 6) {
+      const bcrypt = require('bcryptjs');
+      const salt = await bcrypt.genSalt(12);
+      updateData.password = await bcrypt.hash(String(updateData.password).trim(), salt);
+    } else {
+      delete updateData.password;
+    }
+
+    if (updateData.TA !== undefined && updateData.TA !== null && updateData.TA !== '') {
+      updateData.TA = Number(updateData.TA);
+    }
+    if (updateData.salary !== undefined && updateData.salary !== null && updateData.salary !== '') {
+      updateData.salary = Number(updateData.salary);
+    }
+    if (updateData.DA !== undefined && updateData.DA !== null && updateData.DA !== '') {
+      updateData.DA = Number(updateData.DA);
+    }
+
     if (updateData.managerId || updateData.manager) {
       const newMgrId = updateData.managerId || updateData.manager;
       const mgrObj = await User.findById(newMgrId).select('name');

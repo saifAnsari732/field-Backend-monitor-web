@@ -463,9 +463,133 @@ exports.updateEmployee = async (req, res) => {
       updateData.emp_profile_pic = updateData.avatar;
       updateData.managerPro_pic = updateData.avatar;
     }
+
+    if (updateData.password && String(updateData.password).trim().length >= 6) {
+      const bcrypt = require('bcryptjs');
+      const salt = await bcrypt.genSalt(12);
+      updateData.password = await bcrypt.hash(String(updateData.password).trim(), salt);
+    } else {
+      delete updateData.password;
+    }
+
+    if (updateData.TA !== undefined && updateData.TA !== null && updateData.TA !== '') {
+      updateData.TA = Number(updateData.TA);
+    }
+    if (updateData.salary !== undefined && updateData.salary !== null && updateData.salary !== '') {
+      updateData.salary = Number(updateData.salary);
+    }
+    if (updateData.DA !== undefined && updateData.DA !== null && updateData.DA !== '') {
+      updateData.DA = Number(updateData.DA);
+    }
+
     const employee = await User.findByIdAndUpdate(req.params.id, updateData, { new: true });
     res.json({ success: true, employee });
   } catch (err) { res.status(500).json({ success: false, message: err.message }); }
+};
+
+exports.createManager = async (req, res) => {
+  try {
+    const {
+      name,
+      email,
+      phone,
+      password,
+      department,
+      designation,
+      salary,
+      TA,
+      address,
+      emergencyContact,
+    } = req.body;
+
+    if (!name || !email) {
+      return res.status(400).json({
+        success: false,
+        message: 'Name and email are required',
+      });
+    }
+
+    const cleanEmail = String(email).toLowerCase().trim();
+    const cleanPhone = phone ? String(phone).trim() : '';
+
+    // Check duplicate email
+    const existingUser = await User.findOne({ email: cleanEmail });
+    if (existingUser) {
+      return res.status(400).json({
+        success: false,
+        message: `An account with email "${cleanEmail}" already exists.`,
+      });
+    }
+
+    if (cleanPhone) {
+      const existingPhone = await User.findOne({ phone: cleanPhone });
+      if (existingPhone) {
+        return res.status(400).json({
+          success: false,
+          message: `Phone number "${cleanPhone}" is already registered to user "${existingPhone.name}".`,
+        });
+      }
+    }
+
+    const userRole = (req.user?.role || '').toUpperCase();
+    const isSuperAdmin = ['SUPER_ADMIN', 'SUPERADMIN'].includes(userRole);
+    const orgId = req.user?.organizationId?._id || req.user?.organizationId;
+
+    if (!isSuperAdmin && orgId) {
+      const Organization = require('../models/Organization.model');
+      const org = await Organization.findById(orgId);
+      const maxManagers = org?.plan?.maxManagers || 10;
+      const currentManagers = await User.countDocuments({
+        organizationId: orgId,
+        role: { $in: ['MANAGER', 'manager'] },
+      });
+
+      if (currentManagers >= maxManagers) {
+        return res.status(403).json({
+          success: false,
+          limitReached: true,
+          message: `Manager quota reached (${currentManagers}/${maxManagers} Seats Used). Please upgrade your subscription plan in Billing.`,
+        });
+      }
+    }
+
+    const { v4: uuidv4 } = require('uuid');
+    const newManager = await User.create({
+      organizationId: orgId || req.user?.organizationId,
+      name: name.trim(),
+      email: cleanEmail,
+      phone: cleanPhone,
+      password: password || '111111',
+      department: department || 'Field Services',
+      designation: designation || 'Area Manager',
+      employeeId: req.body.employeeId || ('MGR-' + uuidv4().slice(0, 6).toUpperCase()),
+      salary: Number(salary) || 25000,
+      TA: TA !== undefined && !isNaN(Number(TA)) ? Number(TA) : 2.5,
+      role: 'MANAGER',
+      isApproved: true,
+      isActive: true,
+      isBlocked: false,
+      address: address || {},
+      emergencyContact: emergencyContact || {},
+    });
+
+    const { ActivityLog } = require('../models/index');
+    await ActivityLog.create({
+      organizationId: orgId || req.user?.organizationId,
+      employee: req.user._id,
+      action: 'CREATE_MANAGER',
+      description: `Onboarded new manager ${newManager.name} (${newManager.employeeId})`,
+    }).catch(() => {});
+
+    res.status(201).json({
+      success: true,
+      message: `Manager "${newManager.name}" created successfully`,
+      manager: newManager,
+    });
+  } catch (err) {
+    console.error('Error creating manager:', err);
+    res.status(500).json({ success: false, message: err.message || 'Failed to create manager' });
+  }
 };
 
 exports.getManagers = async (req, res) => {
