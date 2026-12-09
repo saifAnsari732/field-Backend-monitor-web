@@ -1,8 +1,15 @@
-const { initializeApp, getApps, cert } = require('firebase-admin/app');
-const { getFirestore: getAdminFirestore, FieldValue } = require('firebase-admin/firestore');
-const { getMessaging: getAdminMessaging } = require('firebase-admin/messaging');
 const fs = require('fs');
 const path = require('path');
+
+function loadFirebaseAppMod() {
+  try { return require('firebase-admin/app'); } catch { return null; }
+}
+function loadFirestoreMod() {
+  try { return require('firebase-admin/firestore'); } catch { return null; }
+}
+function loadMessagingMod() {
+  try { return require('firebase-admin/messaging'); } catch { return null; }
+}
 
 let initialized = false;
 let initAttempted = false;
@@ -14,6 +21,10 @@ let initAttempted = false;
  * 3. Local ./firebase-service-account.json in backend root
  */
 function initFirebase() {
+  const appMod = loadFirebaseAppMod();
+  if (!appMod) return false;
+  const { initializeApp, getApps, cert } = appMod;
+
   const hasApp = getApps().length > 0;
   if (initialized || hasApp) {
     initialized = true;
@@ -63,12 +74,14 @@ function initFirebase() {
 
 function getFirestore() {
   if (!initFirebase()) return null;
-  return getAdminFirestore();
+  const fsMod = loadFirestoreMod();
+  return fsMod ? fsMod.getFirestore() : null;
 }
 
 function getMessaging() {
   if (!initFirebase()) return null;
-  return getAdminMessaging();
+  const msgMod = loadMessagingMod();
+  return msgMod ? msgMod.getMessaging() : null;
 }
 
 function isFirebaseReady() {
@@ -204,13 +217,14 @@ async function mirrorToFirestore(collectionName, docId, payload) {
     if (!db) return false;
     const cleanId = docId ? String(docId) : db.collection(collectionName).doc().id;
     const cleanPayload = serializeDocForFirestore(payload) || {};
+    const fsMod = loadFirestoreMod();
     await db
       .collection(collectionName)
       .doc(cleanId)
       .set(
         {
           ...cleanPayload,
-          syncedAt: FieldValue.serverTimestamp(),
+          syncedAt: fsMod?.FieldValue ? fsMod.FieldValue.serverTimestamp() : new Date().toISOString(),
         },
         { merge: true }
       );
