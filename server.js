@@ -225,7 +225,8 @@ const socketHandler = require('./socket/socket.handler');
 socketHandler(io);
 
 // MongoDB Connection
-mongoose.connect(process.env.MONGODB_URI || 'mongodb+srv://kisandeveloper2_db_user:ejtbcpenWDBtyGFg@kisanfield-app.qoelzmc.mongodb.net/')
+const mongoUri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/field_app_monitoring';
+mongoose.connect(mongoUri)
   .then(async () => {
     console.log('✅ MongoDB connected');
 
