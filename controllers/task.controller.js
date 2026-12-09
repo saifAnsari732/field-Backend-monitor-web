@@ -1,5 +1,6 @@
-const { Task, Notification, ActivityLog } = require('../models/index');
+const { Task, ActivityLog } = require('../models/index');
 const User = require('../models/User.model');
+const { sendNotification } = require('../services/notification.service');
 
 // @desc Create a new task (admin / manager)
 exports.createTask = async (req, res) => {
@@ -33,13 +34,14 @@ exports.createTask = async (req, res) => {
         io.to(`user_${targetEmployeeId}`).emit('new_task', { task: populatedTask });
       }
 
-      await Notification.create({
-        organizationId: orgId,
+      await sendNotification(io, {
         recipient: targetEmployeeId,
         sender: req.user._id,
         type: 'task',
         title: 'New Task Assigned',
-        message: `You have been assigned a new task: ${title}`
+        message: `You have been assigned a new task: ${title}`,
+        data: { taskId: task._id, priority: task.priority },
+        highVolume: true,
       });
     }
 

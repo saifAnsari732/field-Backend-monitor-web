@@ -85,6 +85,7 @@ const trackingPointSchema = new mongoose.Schema({
 trackingPointSchema.index({ sessionId: 1, eventId: 1 }, { unique: true });
 trackingPointSchema.index({ sessionId: 1, timestamp: 1 });
 trackingPointSchema.index({ organizationId: 1, employee: 1, timestamp: -1 });
+trackingPointSchema.index({ createdAt: 1 }, { expireAfterSeconds: 15 * 24 * 60 * 60 }); // Auto-prune raw GPS points after 15 days
 
 // ─── Distance Ledger (Immutable Segment Store - Source of Truth) ────────────
 const distanceLedgerSchema = new mongoose.Schema({
@@ -114,6 +115,7 @@ distanceLedgerSchema.index({ sessionId: 1, fromTimestamp: 1 });
 distanceLedgerSchema.index({ sessionId: 1, toTimestamp: 1 });
 distanceLedgerSchema.index({ sessionId: 1, fromEventId: 1, toEventId: 1 }, { unique: true, sparse: true });
 distanceLedgerSchema.index({ organizationId: 1, employee: 1, toTimestamp: -1 });
+distanceLedgerSchema.index({ createdAt: 1 }, { expireAfterSeconds: 15 * 24 * 60 * 60 }); // Auto-prune segment ledgers after 15 days
 
 // ─── Meeting ──────────────────────────────────────────────────────────────────
 const meetingSchema = new mongoose.Schema({
@@ -196,13 +198,14 @@ activityLogSchema.pre('save', function (next) {
 });
 
 activityLogSchema.index({ organizationId: 1, employee: 1, createdAt: -1 });
+activityLogSchema.index({ createdAt: 1 }, { expireAfterSeconds: 30 * 24 * 60 * 60 }); // Auto-prune activity logs after 30 days
 
 // ─── Notification ─────────────────────────────────────────────────────────────
 const notificationSchema = new mongoose.Schema({
   organizationId: { type: mongoose.Schema.Types.ObjectId, ref: 'Organization' },
   recipient: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   sender: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
-  type: { type: String, enum: ['expense', 'meeting', 'tracking', 'alert', 'system', 'attendance', 'leave', 'task', 'lead'] },
+  type: { type: String, enum: ['expense', 'meeting', 'tracking', 'alert', 'urgent_alert', 'system', 'attendance', 'leave', 'task', 'lead'] },
   title: String,
   message: String,
   isRead: { type: Boolean, default: false },
@@ -221,6 +224,7 @@ notificationSchema.pre('save', function (next) {
 
 notificationSchema.index({ organizationId: 1, recipient: 1, createdAt: -1 });
 notificationSchema.index({ isRead: 1 });
+notificationSchema.index({ createdAt: 1 }, { expireAfterSeconds: 30 * 24 * 60 * 60 }); // Auto-prune old notifications after 30 days
 
 // ─── Leave ────────────────────────────────────────────────────────────────────
 const leaveSchema = new mongoose.Schema({
@@ -284,6 +288,17 @@ const travelLogSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 travelLogSchema.index({ organizationId: 1, employee: 1, date: -1 });
+
+const { attachFirestoreSyncPlugin } = require('../services/firebase.service');
+[
+  [liveLocationSchema, 'liveLocations'],
+  [meetingSchema, 'meetings'],
+  [expenseSchema, 'expenses'],
+  [attendanceSchema, 'attendances'],
+  [leaveSchema, 'leaves'],
+  [taskSchema, 'tasks'],
+  [leadSchema, 'leads'],
+].forEach(([schema, collection]) => schema.plugin(attachFirestoreSyncPlugin, collection));
 
 module.exports = {
   Organization,

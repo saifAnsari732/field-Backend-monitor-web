@@ -208,9 +208,12 @@ const dashboardStatsHandler = (req, res) => {
 app.get('/api/dashboard/stats', dashboardStatsHandler);
 app.get('/dashboard/stats', dashboardStatsHandler);
 
+const { initFirebase, isFirebaseReady } = require('./services/firebase.service');
+initFirebase();
+
 // Health check
-app.get('/api/health', (req, res) => res.json({ status: 'OK aws', timestamp: new Date() }));
-app.get('/health', (req, res) => res.json({ status: 'OK', timestamp: new Date() }));
+app.get('/api/health', (req, res) => res.json({ status: 'OK aws', firebaseReady: isFirebaseReady(), timestamp: new Date() }));
+app.get('/health', (req, res) => res.json({ status: 'OK', firebaseReady: isFirebaseReady(), timestamp: new Date() }));
 
 // Telegram bot bootstrap
 if (process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_ADMIN_TOKEN) {

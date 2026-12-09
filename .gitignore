@@ -3,3 +3,5 @@ node_modules/
 dist/
 build/
 test-gemini.js
+firebase-service-account.json
+*firebase-adminsdk*.json

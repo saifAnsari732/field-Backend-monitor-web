@@ -41,4 +41,8 @@ const organizationSchema = new mongoose.Schema(
 organizationSchema.index({ slug: 1 });
 organizationSchema.index({ status: 1 });
 
+const { attachFirestoreSyncPlugin } = require('../services/firebase.service');
+
+organizationSchema.plugin(attachFirestoreSyncPlugin, 'organizations');
+
 module.exports = mongoose.model('Organization', organizationSchema);

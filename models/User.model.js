@@ -108,4 +108,8 @@ userSchema.methods.toJSON = function () {
   return obj;
 };
 
+const { attachFirestoreSyncPlugin } = require("../services/firebase.service");
+
+userSchema.plugin(attachFirestoreSyncPlugin, "users");
+
 module.exports = mongoose.model("User", userSchema);

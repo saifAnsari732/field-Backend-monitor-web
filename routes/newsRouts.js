@@ -3,16 +3,25 @@ const router = express.Router();
 const News = require('../models/newsModle'); // अपने पाथ के अनुसार बदलें
 const ImageKit = require('imagekit');
 
-// ImageKit initialization
-const imagekit = new ImageKit({
-  publicKey: process.env.IMAGEKIT_PUBLIC_KEY ,
-  privateKey: process.env.IMAGEKIT_PRIVATE_KEY, 
-  urlEndpoint: process.env.IMAGEKIT_URL_ENDPOINT 
-});
+// Lazy ImageKit initialization so missing keys don't crash server startup
+const getImageKit = () => {
+  if (!process.env.IMAGEKIT_PUBLIC_KEY || !process.env.IMAGEKIT_PRIVATE_KEY || !process.env.IMAGEKIT_URL_ENDPOINT) {
+    return null;
+  }
+  return new ImageKit({
+    publicKey: process.env.IMAGEKIT_PUBLIC_KEY,
+    privateKey: process.env.IMAGEKIT_PRIVATE_KEY,
+    urlEndpoint: process.env.IMAGEKIT_URL_ENDPOINT,
+  });
+};
 
 // A. ImageKit Authentication Parameters (फाइल अपलोड करने के लिए सिग्नेचर)
 router.get('/auth/imagekit', (req, res) => {
   try {
+    const imagekit = getImageKit();
+    if (!imagekit) {
+      return res.status(503).json({ error: 'ImageKit is not configured on this server' });
+    }
     const authenticationParameters = imagekit.getAuthenticationParameters();
     res.status(200).json(authenticationParameters);
   } catch (err) {

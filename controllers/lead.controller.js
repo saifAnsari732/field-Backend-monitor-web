@@ -1,5 +1,6 @@
-const { Lead, Notification } = require('../models/index');
+const { Lead } = require('../models/index');
 const User = require('../models/User.model');
+const { sendNotification } = require('../services/notification.service');
 
 // @desc Create lead (Admin)
 exports.createLead = async (req, res) => {
@@ -12,23 +13,14 @@ exports.createLead = async (req, res) => {
     
     if (lead.assignedTo) {
       const io = req.app.get('io');
-      if (io) {
-        io.to(`user_${lead.assignedTo}`).emit('notification', {
-          title: 'New Lead Assigned',
-          message: `You have been assigned a new lead: ${lead.name}`,
-          type: 'lead',
-          data: { leadId: lead._id }
-        });
-      }
-
-      await Notification.create({
-        organizationId: orgId,
+      await sendNotification(io, {
         recipient: lead.assignedTo,
         sender: req.user._id,
         type: 'lead',
         title: 'New Lead Assigned',
         message: `You have been assigned a new lead: ${lead.name}`,
-        data: { leadId: lead._id }
+        data: { leadId: lead._id },
+        highVolume: true,
       });
     }
 
